@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070d14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>GPS Tốc độ &amp; Quãng đường</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Exo+2:ital,wght@1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg"></div>
+<main id="app">
+  <header class="top">
+    <div id="gps" class="pill bad"><i class="fa-solid fa-satellite-dish"></i><span id="gpsTxt">Chưa bật GPS</span></div>
+    <div class="pill"><i class="fa-regular fa-clock"></i><span id="time">00:00</span></div>
+  </header>
+
+  <section class="hud">
+    <div class="panel map">
+      <div class="n">N</div>
+      <canvas id="map" aria-label="Bản đồ la bàn"></canvas>
+      <div class="head"><i class="fa-solid fa-compass"></i><span id="hd">--°</span></div>
+    </div>
+
+    <div class="panel dist">
+      <div class="lbl"><i class="fa-solid fa-route"></i> Tổng quãng đường</div>
+      <div class="big"><b id="dist">0.00</b><small>M</small></div>
+      <div class="mini">
+        <span><i class="fa-solid fa-gauge-high"></i> Tối đa <b id="max">0</b> km/h</span>
+        <span><i class="fa-solid fa-chart-line"></i> Trung bình <b id="avg">0.0</b> km/h</span>
+      </div>
+    </div>
+
+    <div class="panel gauge">
+      <svg id="g" viewBox="0 0 200 200" role="img" aria-label="Đồng hồ tốc độ km/h">
+        <defs><clipPath id="clip"><path id="wedge" d="M0 0"/></clipPath></defs>
+        <circle cx="100" cy="100" r="68" fill="rgba(8,14,22,.72)"/>
+        <g id="segs"></g>
+        <g id="segsOn" clip-path="url(#clip)"></g>
+        <g id="lbls"></g>
+        <path id="needle" d="M100 14L91 2L109 2Z" fill="#fff" transform="rotate(-135 100 100)"/>
+        <text id="spd" x="100" y="112">0</text>
+        <text class="u" x="100" y="134">KM/H</text>
+      </svg>
+    </div>
+  </section>
+
+  <nav class="bar">
+    <button class="btn" id="bPause"><i class="fa-solid fa-pause"></i> Tạm dừng</button>
+    <button class="btn" id="bReset"><i class="fa-solid fa-rotate-left"></i> Làm lại</button>
+    <button class="btn" id="bEnter"><i class="fa-solid fa-expand"></i> Toàn màn hình</button>
+    <button class="btn" id="bExit"><i class="fa-solid fa-compress"></i> Thoát toàn màn hình</button>
+    <button class="btn" id="bDl"><i class="fa-solid fa-download"></i> Tải ảnh</button>
+    <button class="btn" id="bSh"><i class="fa-solid fa-share-nodes"></i> Chia sẻ</button>
+  </nav>
+</main>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="sat"><i class="fa-solid fa-location-crosshairs"></i></div>
+    <h1>Đo tốc độ &amp; quãng đường</h1>
+    <p>Bật GPS trên thiết bị của bạn và cho phép truy cập vị trí. Chỉ cần nhích lên một chút, km/h và số mét sẽ tự cập nhật.</p>
+    <div class="btns">
+      <button class="btn p" id="bStartFs"><i class="fa-solid fa-expand"></i> Bắt đầu toàn màn hình</button>
+      <button class="btn" id="bStart"><i class="fa-solid fa-play"></i> Bắt đầu</button>
+      <button class="btn ghost" id="bDemo"><i class="fa-solid fa-flask"></i> Chạy thử (demo)</button>
+    </div>
+  </div>
+</div>
+
+<div id="msg" class="overlay hidden">
+  <div class="card">
+    <div class="sat warn"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <h1 id="dt"></h1>
+    <p id="dm"></p>
+    <div class="btns">
+      <button class="btn p" id="dok">Đã hiểu</button>
+      <button class="btn" id="dno">Hủy</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
