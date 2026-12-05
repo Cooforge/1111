@@ -2,7 +2,12 @@
 const $ = i => document.getElementById(i), R2 = Math.PI / 180;
 const DIR = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const COL = ['#22e58a', '#ffd23f', '#ff8a1f', '#ff3b3b'];
-const S = { on: 0, paused: 0, dist: 0, dd: 0, t: 0, max: 0, pts: [], last: null, v: 0, tv: 0, h: 0, gh: null, cmp: null, gm: 60, fixAt: 0, sc: 0, lt: 0, w: null, dm: null };
+const SENS = [   // acc: bỏ tín hiệu yếu hơn (m) | mv: tốc độ tối thiểu (m/s) | k,lo,hi: ngưỡng vị trí | a: độ bám tốc độ
+  { n: 'Thường', acc: 30, mv: .5, k: .4, lo: 1.5, hi: 6, a: .45 },
+  { n: 'Cao', acc: 40, mv: .35, k: .25, lo: 1, hi: 3, a: .6 },
+  { n: 'Cao nhất', acc: 60, mv: .2, k: .15, lo: .6, hi: 1.5, a: .8 }
+];
+const S = { on: 0, paused: 0, dist: 0, dd: 0, sl: 2, dp: null, pf: 0, fd: .016, t: 0, max: 0, pts: [], last: null, v: 0, tv: 0, h: 0, gh: null, cmp: null, gm: 60, fixAt: 0, sc: 0, lt: 0, w: null, dm: null };
 
 /* ---------- Tính toán ---------- */
 const hav = (a, b) => {
@@ -41,7 +46,7 @@ function drawMap() {
   const c = $('map'), k = window.devicePixelRatio || 1, w = Math.round(c.getBoundingClientRect().width * k);
   if (!w) return;
   if (c.width !== w) { c.width = c.height = w; }
-  const x = c.getContext('2d'), R = w / 2, cur = S.last;
+  const x = c.getContext('2d'), R = w / 2, cur = S.dp;
   x.clearRect(0, 0, w, w);
   x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = k;
   [.34, .67, 1].forEach(m => { x.beginPath(); x.arc(R, R, R * m - k, 0, 7); x.stroke(); });
@@ -51,10 +56,11 @@ function drawMap() {
   if (cur) {
     const c0 = Math.cos(cur.lat * R2);
     L = S.pts.slice(-500).map(p => [(p[1] - cur.lon) * 111320 * c0, (p[0] - cur.lat) * 110574]);
+    if (L.length) L[L.length - 1] = [0, 0];
     L.forEach(p => { mx = Math.max(mx, Math.hypot(p[0], p[1])); });
   }
   const tgt = R * .75 / mx;
-  S.sc = S.sc ? S.sc + (tgt - S.sc) * .08 : tgt;
+  S.sc = S.sc ? S.sc + (tgt - S.sc) * (1 - Math.exp(-S.fd / .4)) : tgt;
   if (L.length > 1) {
     x.save(); x.lineJoin = x.lineCap = 'round'; x.lineWidth = 4 * k; x.strokeStyle = '#22e58a'; x.shadowColor = '#22e58a'; x.shadowBlur = 10 * k;
     x.beginPath(); L.forEach((p, i) => { const px = R + p[0] * S.sc, py = R - p[1] * S.sc; i ? x.lineTo(px, py) : x.moveTo(px, py); });
@@ -67,12 +73,23 @@ function drawMap() {
 
 /* ---------- Vòng lặp hiển thị ---------- */
 function loop() {
-  const now = Date.now(), live = S.on && !S.paused && now - S.fixAt < 5000;
-  S.v += ((live ? S.tv : 0) - S.v) * .35; if (S.v < .05) S.v = 0;
+  const tn = performance.now(), fd = Math.min(.1, S.pf ? (tn - S.pf) / 1000 : .016); S.pf = tn; S.fd = fd;
+  const now = Date.now(), live = S.on && !S.paused && now - S.fixAt < 5000, tg = live ? S.tv : 0;
+  S.v += (tg - S.v) * (1 - Math.exp(-fd / (tg > S.v ? .2 : .35))); if (S.v < .03) S.v = 0;
   const kmh = S.v * 3.6;
-  S.dd += (S.dist - S.dd) * .3; if (Math.abs(S.dist - S.dd) < .005) S.dd = S.dist;
+  // quãng đường: chạy đều theo tốc độ, không bao giờ vượt số liệu GPS đã xác nhận
+  const pend = S.dist - S.dd;
+  S.dd = pend < .005 ? S.dist : S.dd + Math.min(pend, Math.max(S.v, pend) * fd);
   const ds = S.dd < 1e4 ? S.dd.toFixed(2) : S.dd.toFixed(1);
   if ($('dist').textContent !== ds) $('dist').textContent = ds;
+  // vị trí hiển thị trên bản đồ trượt mượt tới điểm GPS mới
+  const A = S.last;
+  if (!A) S.dp = null;
+  else if (!S.dp) S.dp = { lat: A.lat, lon: A.lon };
+  else {
+    const r = hav(S.dp, A);
+    if (r > .01) { const m = Math.min(r, Math.max(S.v, r) * fd) / r; S.dp.lat += (A.lat - S.dp.lat) * m; S.dp.lon += (A.lon - S.dp.lon) * m; }
+  }
   while (kmh > S.gm * .97 && S.gm < 480) { S.gm *= 2; labels(); }
   const f = Math.min(1, kmh / S.gm), a = -135 + f * 270;
   $('needle').setAttribute('transform', `rotate(${a.toFixed(2)} 100 100)`);
@@ -80,7 +97,7 @@ function loop() {
   $('spd').textContent = kmh < 10 ? kmh.toFixed(1) : Math.round(kmh);
   document.documentElement.style.setProperty('--spd', Math.min(1, kmh / 40).toFixed(2));
   const t = S.v > 1 && S.gh != null ? S.gh : (S.cmp != null ? S.cmp : (S.gh != null ? S.gh : S.h));
-  S.h = (S.h + ((t - S.h + 540) % 360 - 180) * .15 + 360) % 360;
+  S.h = (S.h + ((t - S.h + 540) % 360 - 180) * (1 - Math.exp(-fd / .12)) + 360) % 360;
   $('hd').textContent = Math.round(S.h) + '°' + DIR[Math.round(S.h / 45) % 8];
   drawMap();
   requestAnimationFrame(loop);
@@ -103,20 +120,24 @@ function setGps(a, lost) {
 }
 function fix(p) {
   S.fixAt = Date.now(); setGps(p.acc);
-  if (!S.on || S.paused || p.acc > 50) return;           // bỏ qua tín hiệu quá yếu
+  const Z = SENS[S.sl];
+  if (!S.on || S.paused || p.acc > Z.acc) return;        // bỏ qua tín hiệu quá yếu
   if (p.hd != null && !isNaN(p.hd)) S.gh = p.hd;
   const L = S.last;
   if (!L) { S.last = p; S.pts.push([p.lat, p.lon]); return; }
   const dt = (p.ts - L.ts) / 1000; if (dt <= 0) return;
-  const d = hav(L, p), rep = p.spd != null && !isNaN(p.spd), th = Math.max(1, Math.min(p.acc * .25, 3));
-  let v = rep ? p.spd : d / dt, step;
-  if (rep && v >= .4) step = v * Math.min(dt, 3);        // đi bộ/nhích: tính ngay theo tốc độ thiết bị (Doppler), nhảy số tức thì
-  else if (d >= th * (rep ? 2 : 1)) { step = d; v = d / dt; }   // không có tốc độ: dùng khoảng cách vị trí
-  else {                                                 // đứng yên: không cộng nhiễu GPS
+  const d = hav(L, p), rep = p.spd != null && !isNaN(p.spd), th = Math.max(Z.lo, Math.min(p.acc * Z.k, Z.hi));
+  let v = rep ? p.spd : d / dt, step = 0;
+  if (rep) {
+    if (v >= .7 || (v >= Z.mv && d >= th * .5)) step = v * Math.min(dt, 3);          // nhích/đi bộ: tính ngay theo tốc độ thiết bị
+    else if (d >= Math.max(th * 4, p.acc * 1.2, 3)) { step = d; v = d / dt; }       // thiết bị báo tốc độ 0 nhưng vị trí dịch rõ rệt
+  } else if (d >= th) step = d;                                                      // không có tốc độ: dùng khoảng cách vị trí
+  if (!step) {                                           // đứng yên: không cộng nhiễu GPS
     S.tv = 0; if (dt > 2) S.last = Object.assign({}, L, { ts: p.ts }); return;
   }
   if (v > 90) return;                                    // bỏ qua điểm nhảy bất thường
-  S.dist += step; S.tv = v; S.max = Math.max(S.max, v * 3.6); S.last = p; S.pts.push([p.lat, p.lon]);
+  S.dist += step; S.tv = S.tv > 0 ? S.tv + (v - S.tv) * Z.a : v;
+  S.max = Math.max(S.max, v * 3.6); S.last = p; S.pts.push([p.lat, p.lon]);
 }
 function ori(e) {
   let h = e.webkitCompassHeading;
@@ -183,9 +204,12 @@ function pauseUI() {
   $('bPause').innerHTML = S.paused ? '<i class="fa-solid fa-play"></i> Tiếp tục' : '<i class="fa-solid fa-pause"></i> Tạm dừng';
 }
 function reset() {
-  S.dist = S.dd = S.t = S.max = S.tv = S.v = 0; S.pts = []; S.last = null; S.paused = 0; S.sc = 0; S.gm = 60;
+  S.dist = S.dd = S.t = S.max = S.tv = S.v = 0; S.pts = []; S.last = S.dp = null; S.paused = 0; S.sc = 0; S.gm = 60;
   labels(); pauseUI();
 }
+try { const q = localStorage.getItem('sens'); if (q === '0' || q === '1' || q === '2') S.sl = +q; } catch (e) {}
+function sensUI() { $('sensTxt').textContent = 'Độ nhạy: ' + SENS[S.sl].n; }
+$('bSens').onclick = () => { S.sl = (S.sl + 1) % 3; try { localStorage.setItem('sens', S.sl); } catch (e) {} sensUI(); };
 $('bStartFs').onclick = () => begin(1);
 $('bStart').onclick = () => begin(0);
 $('bDemo').onclick = () => begin(0, 1);
@@ -239,4 +263,4 @@ $('bSh').onclick = async () => {
   } catch (e) { if (e.name !== 'AbortError') $('bDl').click(); }
 };
 
-build(); pauseUI(); setInterval(stats, 250); requestAnimationFrame(loop);
+build(); pauseUI(); sensUI(); setInterval(stats, 250); requestAnimationFrame(loop);

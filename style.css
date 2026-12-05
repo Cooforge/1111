@@ -23,6 +23,7 @@ padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}
 
 .map{grid-area:map;display:grid;justify-items:center;gap:8px}
+.big,#spd,.head,#time{font-variant-numeric:tabular-nums}
 .n{font:italic 800 1.3rem/1 var(--fd)}
 #map{width:var(--sm);height:var(--sm);border-radius:50%;border:1px solid var(--line);background:radial-gradient(circle,rgba(28,44,60,.85),rgba(8,14,22,.9));box-shadow:0 0 0 6px rgba(255,255,255,.03),0 12px 40px rgba(0,0,0,.45)}
 .head{display:flex;align-items:center;gap:8px;font:italic 800 1.2rem/1 var(--fd)}
