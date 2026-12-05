@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), R2 = Math.PI / 180;
 const DIR = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const COL = ['#22e58a', '#ffd23f', '#ff8a1f', '#ff3b3b'];
-const S = { on: 0, paused: 0, dist: 0, t: 0, max: 0, pts: [], last: null, v: 0, tv: 0, h: 0, gh: null, cmp: null, gm: 60, fixAt: 0, sc: 0, lt: 0, w: null, dm: null };
+const S = { on: 0, paused: 0, dist: 0, dd: 0, t: 0, max: 0, pts: [], last: null, v: 0, tv: 0, h: 0, gh: null, cmp: null, gm: 60, fixAt: 0, sc: 0, lt: 0, w: null, dm: null };
 
 /* ---------- Tính toán ---------- */
 const hav = (a, b) => {
@@ -68,13 +68,16 @@ function drawMap() {
 /* ---------- Vòng lặp hiển thị ---------- */
 function loop() {
   const now = Date.now(), live = S.on && !S.paused && now - S.fixAt < 5000;
-  S.v += ((live ? S.tv : 0) - S.v) * .1; if (S.v < .05) S.v = 0;
+  S.v += ((live ? S.tv : 0) - S.v) * .35; if (S.v < .05) S.v = 0;
   const kmh = S.v * 3.6;
+  S.dd += (S.dist - S.dd) * .3; if (Math.abs(S.dist - S.dd) < .005) S.dd = S.dist;
+  const ds = S.dd < 1e4 ? S.dd.toFixed(2) : S.dd.toFixed(1);
+  if ($('dist').textContent !== ds) $('dist').textContent = ds;
   while (kmh > S.gm * .97 && S.gm < 480) { S.gm *= 2; labels(); }
   const f = Math.min(1, kmh / S.gm), a = -135 + f * 270;
   $('needle').setAttribute('transform', `rotate(${a.toFixed(2)} 100 100)`);
   $('wedge').setAttribute('d', f < .003 ? 'M0 0' : `M100 100L${pt(-135, 110)}A110 110 0 ${f * 270 > 180 ? 1 : 0} 1 ${pt(a, 110)}Z`);
-  $('spd').textContent = Math.round(kmh);
+  $('spd').textContent = kmh < 10 ? kmh.toFixed(1) : Math.round(kmh);
   document.documentElement.style.setProperty('--spd', Math.min(1, kmh / 40).toFixed(2));
   const t = S.v > 1 && S.gh != null ? S.gh : (S.cmp != null ? S.cmp : (S.gh != null ? S.gh : S.h));
   S.h = (S.h + ((t - S.h + 540) % 360 - 180) * .15 + 360) % 360;
@@ -86,7 +89,6 @@ function stats() {
   const n = Date.now(), dt = S.lt ? n - S.lt : 0; S.lt = n;
   if (S.on && !S.paused) S.t += Math.min(dt, 2000);
   $('time').textContent = fmt(S.t);
-  $('dist').textContent = S.dist < 1e4 ? S.dist.toFixed(2) : S.dist.toFixed(1);
   $('max').textContent = Math.round(S.max);
   $('avg').textContent = S.t > 3000 ? (S.dist / (S.t / 1000) * 3.6).toFixed(1) : '0.0';
   if (S.on && !S.dm && S.fixAt && n - S.fixAt > 6000) setGps(null, 1);
@@ -101,18 +103,20 @@ function setGps(a, lost) {
 }
 function fix(p) {
   S.fixAt = Date.now(); setGps(p.acc);
-  if (!S.on || S.paused || p.acc > 35) return;           // bỏ qua tín hiệu yếu
+  if (!S.on || S.paused || p.acc > 50) return;           // bỏ qua tín hiệu quá yếu
   if (p.hd != null && !isNaN(p.hd)) S.gh = p.hd;
   const L = S.last;
   if (!L) { S.last = p; S.pts.push([p.lat, p.lon]); return; }
   const dt = (p.ts - L.ts) / 1000; if (dt <= 0) return;
-  const d = hav(L, p), rep = p.spd != null && !isNaN(p.spd), th = Math.max(1.5, Math.min(p.acc * .4, 6));
-  if (d / dt > 90) return;                               // bỏ qua điểm nhảy bất thường
-  const v = rep ? p.spd : d / dt;
-  if (d < th && (!rep || v < .5)) {                      // đứng yên: không cộng nhiễu GPS
-    S.tv = 0; if (dt > 3) S.last = Object.assign({}, L, { ts: p.ts }); return;
+  const d = hav(L, p), rep = p.spd != null && !isNaN(p.spd), th = Math.max(1, Math.min(p.acc * .25, 3));
+  let v = rep ? p.spd : d / dt, step;
+  if (rep && v >= .4) step = v * Math.min(dt, 3);        // đi bộ/nhích: tính ngay theo tốc độ thiết bị (Doppler), nhảy số tức thì
+  else if (d >= th * (rep ? 2 : 1)) { step = d; v = d / dt; }   // không có tốc độ: dùng khoảng cách vị trí
+  else {                                                 // đứng yên: không cộng nhiễu GPS
+    S.tv = 0; if (dt > 2) S.last = Object.assign({}, L, { ts: p.ts }); return;
   }
-  S.dist += d; S.tv = v; S.max = Math.max(S.max, v * 3.6); S.last = p; S.pts.push([p.lat, p.lon]);
+  if (v > 90) return;                                    // bỏ qua điểm nhảy bất thường
+  S.dist += step; S.tv = v; S.max = Math.max(S.max, v * 3.6); S.last = p; S.pts.push([p.lat, p.lon]);
 }
 function ori(e) {
   let h = e.webkitCompassHeading;
@@ -179,7 +183,7 @@ function pauseUI() {
   $('bPause').innerHTML = S.paused ? '<i class="fa-solid fa-play"></i> Tiếp tục' : '<i class="fa-solid fa-pause"></i> Tạm dừng';
 }
 function reset() {
-  S.dist = S.t = S.max = S.tv = S.v = 0; S.pts = []; S.last = null; S.paused = 0; S.sc = 0; S.gm = 60;
+  S.dist = S.dd = S.t = S.max = S.tv = S.v = 0; S.pts = []; S.last = null; S.paused = 0; S.sc = 0; S.gm = 60;
   labels(); pauseUI();
 }
 $('bStartFs').onclick = () => begin(1);
@@ -235,4 +239,4 @@ $('bSh').onclick = async () => {
   } catch (e) { if (e.name !== 'AbortError') $('bDl').click(); }
 };
 
-build(); pauseUI(); setInterval(stats, 500); requestAnimationFrame(loop);
+build(); pauseUI(); setInterval(stats, 250); requestAnimationFrame(loop);
