@@ -3,11 +3,11 @@ const $ = i => document.getElementById(i), R2 = Math.PI / 180;
 const DIR = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const COL = ['#22e58a', '#ffd23f', '#ff8a1f', '#ff3b3b'];
 const SENS = [   // acc: bỏ tín hiệu yếu hơn (m) | mv: tốc độ tối thiểu (m/s) | k,lo,hi: ngưỡng vị trí | a: độ bám tốc độ
-  { n: 'Thường', acc: 30, mv: .5, k: .4, lo: 1.5, hi: 6, a: .45 },
-  { n: 'Cao', acc: 40, mv: .35, k: .25, lo: 1, hi: 3, a: .6 },
-  { n: 'Cao nhất', acc: 60, mv: .2, k: .15, lo: .6, hi: 1.5, a: .8 }
+  { n: 'Thường', acc: 30, mv: .5, k: .4, lo: 1.5, hi: 6, a: .45, st: 1.6 },
+  { n: 'Cao', acc: 40, mv: .35, k: .25, lo: 1, hi: 3, a: .6, st: 1.2 },
+  { n: 'Cao nhất', acc: 60, mv: .2, k: .15, lo: .6, hi: 1.5, a: .8, st: .9 }
 ];
-const S = { on: 0, paused: 0, dist: 0, dd: 0, sl: 2, dp: null, pf: 0, fd: .016, t: 0, max: 0, pts: [], last: null, v: 0, tv: 0, h: 0, gh: null, cmp: null, gm: 60, fixAt: 0, sc: 0, lt: 0, w: null, dm: null };
+const S = { on: 0, paused: 0, dist: 0, dd: 0, sl: 2, dp: null, pf: 0, fd: .016, sv: 0, sAt: 0, gv: 0, gAt: 0, gAcc: 99, stride: .7, pd: 0, nst: 0, ls: 0, sd: 0, g: 9.8, up: 0, ints: [], walk: 0, t: 0, max: 0, pts: [], last: null, v: 0, tv: 0, h: 0, gh: null, cmp: null, gm: 60, fixAt: 0, sc: 0, lt: 0, w: null, dm: null };
 
 /* ---------- Tính toán ---------- */
 const hav = (a, b) => {
@@ -74,12 +74,14 @@ function drawMap() {
 /* ---------- Vòng lặp hiển thị ---------- */
 function loop() {
   const tn = performance.now(), fd = Math.min(.1, S.pf ? (tn - S.pf) / 1000 : .016); S.pf = tn; S.fd = fd;
-  const now = Date.now(), live = S.on && !S.paused && now - S.fixAt < 5000, tg = live ? S.tv : 0;
+  const now = Date.now(), run = S.on && !S.paused;
+  const gv = now - S.gAt < 2500 ? S.gv : 0, sv = S.walk && now - S.sAt < 1300 ? S.sv : 0;
+  const tg = !run ? 0 : sv && gv ? (S.gAcc <= 15 ? gv * .6 + sv * .4 : sv) : sv || gv;
   S.v += (tg - S.v) * (1 - Math.exp(-fd / (tg > S.v ? .2 : .35))); if (S.v < .03) S.v = 0;
-  const kmh = S.v * 3.6;
+  const kmh = S.v * 3.6; if (run && kmh > S.max) S.max = kmh;
   // quãng đường: chạy đều theo tốc độ, không bao giờ vượt số liệu GPS đã xác nhận
   const pend = S.dist - S.dd;
-  S.dd = pend < .005 ? S.dist : S.dd + Math.min(pend, Math.max(S.v, pend) * fd);
+  if (S.dist === 0) S.dd = 0; else if (pend > 0) S.dd = pend < .005 ? S.dist : S.dd + Math.min(pend, Math.max(S.v, pend) * fd);
   const ds = S.dd < 1e4 ? S.dd.toFixed(2) : S.dd.toFixed(1);
   if ($('dist').textContent !== ds) $('dist').textContent = ds;
   // vị trí hiển thị trên bản đồ trượt mượt tới điểm GPS mới
@@ -129,15 +131,45 @@ function fix(p) {
   const d = hav(L, p), rep = p.spd != null && !isNaN(p.spd), th = Math.max(Z.lo, Math.min(p.acc * Z.k, Z.hi));
   let v = rep ? p.spd : d / dt, step = 0;
   if (rep) {
-    if (v >= .7 || (v >= Z.mv && d >= th * .5)) step = v * Math.min(dt, 3);          // nhích/đi bộ: tính ngay theo tốc độ thiết bị
-    else if (d >= Math.max(th * 4, p.acc * 1.2, 3)) { step = d; v = d / dt; }       // thiết bị báo tốc độ 0 nhưng vị trí dịch rõ rệt
-  } else if (d >= th) step = d;                                                      // không có tốc độ: dùng khoảng cách vị trí
-  if (!step) {                                           // đứng yên: không cộng nhiễu GPS
-    S.tv = 0; if (dt > 2) S.last = Object.assign({}, L, { ts: p.ts }); return;
+    if (v >= .7 || (v >= Z.mv && d >= th * .5)) step = v * Math.min(dt, 3);
+    else if (d >= Math.max(th * 4, p.acc * 1.2, 3)) { step = d; v = d / dt; }
+  } else if (d >= th) step = d;
+  S.gAt = Date.now(); S.gAcc = p.acc;
+  if (!step) {                                           // GPS báo đứng yên
+    S.gv = 0; if (dt > 2) S.last = Object.assign({}, L, { ts: p.ts });
+    if (performance.now() - S.ls > 3000) S.pd = S.nst = 0;
+    return;
   }
   if (v > 90) return;                                    // bỏ qua điểm nhảy bất thường
-  S.dist += step; S.tv = S.tv > 0 ? S.tv + (v - S.tv) * Z.a : v;
-  S.max = Math.max(S.max, v * 3.6); S.last = p; S.pts.push([p.lat, p.lon]);
+  if (S.pd > 0) {                                        // đã đếm bước chân: đối chiếu & hiệu chỉnh độ dài bước theo GPS
+    if (p.acc <= 25) {
+      S.dist += step - S.pd;
+      if (S.nst >= 3 && v >= .7) {
+        S.stride = Math.min(1.6, Math.max(.4, S.stride + (step / S.nst - S.stride) * .25));
+        try { localStorage.setItem('stride', S.stride.toFixed(3)); } catch (e) {}
+      }
+    }
+  } else S.dist += step;                                 // chạy xe/đạp: không có bước chân, dùng GPS
+  S.pd = S.nst = 0;
+  S.gv = S.gv > 0 ? S.gv + (v - S.gv) * Z.a : v;
+  S.last = p; S.pts.push([p.lat, p.lon]);
+}
+/* Cảm biến chuyển động (đếm bước chân) — phản ứng tức thì, ghép với GPS như app Strava */
+function motion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  const m = Math.hypot(a.x, a.y, a.z), n = performance.now(), Z = SENS[S.sl];
+  S.g += (m - S.g) * .02; S.sd += ((m - S.g) - S.sd) * .35;
+  if (S.sd > Z.st && !S.up && n - S.ls > 250) { S.up = 1; stepAt(n); }
+  else if (S.sd < Z.st * .35) S.up = 0;
+}
+function stepAt(n) {
+  const dt = n - S.ls; S.ls = n;
+  if (dt > 1400) { S.ints = []; S.walk = 0; return; }
+  S.ints.push(dt); if (S.ints.length > 4) S.ints.shift();
+  if (S.ints.length < 2 || !S.on || S.paused) return;     // cần ≥3 bước liên tiếp mới coi là đang đi
+  const avg = S.ints.reduce((x, y) => x + y) / S.ints.length, k = S.walk ? 1 : 3;
+  S.walk = 1; S.sv = Math.min(12, S.stride * 1000 / avg); S.sAt = Date.now();
+  S.dist += k * S.stride; S.pd += k * S.stride; S.nst += k;
 }
 function ori(e) {
   let h = e.webkitCompassHeading;
@@ -159,6 +191,8 @@ function begin(fs, demo) {
   S.on = 1; $('start').classList.add('hidden');
   if (fs) enter();
   try { const r = DeviceOrientationEvent.requestPermission && DeviceOrientationEvent.requestPermission(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  try { const r = DeviceMotionEvent.requestPermission && DeviceMotionEvent.requestPermission(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  addEventListener('devicemotion', motion);
   addEventListener('deviceorientationabsolute', ori); addEventListener('deviceorientation', ori);
   wl();
   if (demo) { startDemo(); return; }
@@ -204,10 +238,11 @@ function pauseUI() {
   $('bPause').innerHTML = S.paused ? '<i class="fa-solid fa-play"></i> Tiếp tục' : '<i class="fa-solid fa-pause"></i> Tạm dừng';
 }
 function reset() {
-  S.dist = S.dd = S.t = S.max = S.tv = S.v = 0; S.pts = []; S.last = S.dp = null; S.paused = 0; S.sc = 0; S.gm = 60;
+  S.dist = S.dd = S.t = S.max = S.tv = S.v = S.gv = S.sv = S.pd = S.nst = S.walk = 0; S.ints = []; S.pts = []; S.last = S.dp = null; S.paused = 0; S.sc = 0; S.gm = 60;
   labels(); pauseUI();
 }
 try { const q = localStorage.getItem('sens'); if (q === '0' || q === '1' || q === '2') S.sl = +q; } catch (e) {}
+try { const sg = parseFloat(localStorage.getItem('stride')); if (sg >= .4 && sg <= 1.6) S.stride = sg; } catch (e) {}
 function sensUI() { $('sensTxt').textContent = 'Độ nhạy: ' + SENS[S.sl].n; }
 $('bSens').onclick = () => { S.sl = (S.sl + 1) % 3; try { localStorage.setItem('sens', S.sl); } catch (e) {} sensUI(); };
 $('bStartFs').onclick = () => begin(1);
@@ -215,7 +250,7 @@ $('bStart').onclick = () => begin(0);
 $('bDemo').onclick = () => begin(0, 1);
 $('bEnter').onclick = enter;
 $('bExit').onclick = leave;
-$('bPause').onclick = () => { S.paused = !S.paused; S.tv = 0; if (!S.paused) S.last = null; pauseUI(); };
+$('bPause').onclick = () => { S.paused = !S.paused; S.tv = S.gv = S.sv = S.pd = S.nst = 0; if (!S.paused) S.last = null; pauseUI(); };
 $('bReset').onclick = () => dlg('Làm lại từ đầu?', 'Quãng đường, thời gian và lộ trình sẽ được xóa.', 'Làm lại', reset, 1);
 
 /* ---------- Ảnh tải xuống / chia sẻ ---------- */
