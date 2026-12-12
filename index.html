@@ -2,93 +2,62 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050b16">
-<title>GPS Tốc độ · Quãng đường · La bàn</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1730'/%3E%3Cpath d='M32 10l10 28-10-6-10 6z' fill='%2333ff99'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đo tốc độ và quãng đường</title>
+<meta name="theme-color" content="#e8f1f8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
-<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
-<symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
-<symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
-<symbol id="i-min" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
-<symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
-<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></symbol>
-<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
-<symbol id="i-nav" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></symbol>
-<symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
-<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></symbol>
-<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
-<symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
-<symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0Z"/></symbol>
-<symbol id="i-act" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
-<symbol id="i-gyro" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
-</defs></svg>
-
 <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
-
-<main class="app">
-  <header class="top">
-    <div class="brand"><span class="logo"><svg class="ic"><use href="#i-gauge"/></svg></span><div><h1>GPS Tốc độ</h1><p>Quãng đường · La bàn · Gia tốc</p></div></div>
-    <div class="chips">
-      <span class="chip" id="cGps" data-s="off"><svg class="ic"><use href="#i-nav"/></svg><b id="tGps">GPS: tắt</b></span>
-      <span class="chip" id="cSen" data-s="off"><svg class="ic"><use href="#i-phone"/></svg><b id="tSen">Cảm biến: tắt</b></span>
-    </div>
+<main class="app" id="app">
+  <header>
+    <h1>🏃 Đo tốc độ và quãng đường</h1>
+    <p>Dùng cảm biến chuyển động, không GPS, không bản đồ</p>
   </header>
 
-  <section class="hud card">
-    <div class="cell map">
-      <div class="mapw"><canvas id="map"></canvas><span class="n">N</span></div>
-      <div class="hd"><svg class="ic"><use href="#i-compass"/></svg><b id="tHd">0°N</b></div>
-    </div>
-    <div class="cell gz">
-      <div class="gauge" id="gauge">
-        <svg viewBox="0 0 200 200"><circle class="ring" cx="100" cy="100" r="95"/><g id="seg"></g><g id="nd"><polygon points="168,100 147,92 147,108"/></g>
-          <text class="sl" x="52" y="180">0</text><text class="sl" x="148" y="180" id="tMax">30</text></svg>
-        <div class="gc"><b id="tSp">0</b><small>KM/H</small></div>
-      </div>
-    </div>
-    <div class="cell ds">
-      <span class="lb"><svg class="ic"><use href="#i-route"/></svg>Tổng quãng đường</span>
-      <div class="dist"><b id="tDist">0.00</b><em>M</em></div>
-      <span class="sub" id="tKm">0.0 km</span>
-    </div>
-    <div class="pill" id="pill" hidden>⏸ Tạm dừng</div>
+  <section class="card gauge" aria-label="Tốc độ hiện tại">
+    <svg viewBox="0 0 220 220" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2457ff"/><stop offset="1" stop-color="#ffb703"/></linearGradient></defs>
+      <circle class="track" cx="110" cy="110" r="90"/>
+      <circle id="arc" cx="110" cy="110" r="90" stroke="url(#g)" stroke-dasharray="565.5" stroke-dashoffset="565.5"/>
+    </svg>
+    <div class="center"><span id="speed">0.0</span><small>⚡ km/h</small></div>
   </section>
 
   <section class="stats">
-    <div class="card tile"><span><svg class="ic"><use href="#i-clock"/></svg>Thời gian</span><b id="tTime">0:00</b></div>
-    <div class="card tile"><span><svg class="ic"><use href="#i-gauge"/></svg>TB km/h</span><b id="tAvg">0.0</b></div>
-    <div class="card tile"><span><svg class="ic"><use href="#i-zap"/></svg>Tối đa</span><b id="tMx">0.0</b></div>
-    <div class="card tile"><span><svg class="ic"><use href="#i-steps"/></svg>Bước chân</span><b id="tSt">0</b></div>
-    <div class="card tile"><span><svg class="ic"><use href="#i-act"/></svg>Gia tốc m/s²</span><b id="tAm">0.0</b></div>
-    <div class="card tile"><span><svg class="ic"><use href="#i-gyro"/></svg>Con quay °/s</span><b id="tGm">0</b></div>
+    <div class="card stat"><i>📏</i><b id="dist">0.0</b><small>mét đã đi</small></div>
+    <div class="card stat"><i>⏱️</i><b id="time">00:00</b><small>thời gian</small></div>
+    <div class="card stat"><i>🏆</i><b id="max">0.0</b><small>km/h cao nhất</small></div>
+    <div class="card stat"><i>📍</i><b id="startPt">--:--:--</b><small>điểm xuất phát (0 m)</small></div>
   </section>
 
-  <nav class="ctl">
-    <button class="pri" id="bPlay"><svg class="ic"><use href="#i-pause"/></svg><span>Tạm dừng</span></button>
-    <button id="bReset"><svg class="ic"><use href="#i-reset"/></svg><span>Làm lại</span></button>
-    <button id="bSave"><svg class="ic"><use href="#i-dl"/></svg><span>Tải ảnh</span></button>
-    <button id="bShare"><svg class="ic"><use href="#i-share"/></svg><span>Chia sẻ</span></button>
-    <button id="bFs"><svg class="ic"><use href="#i-max"/></svg><span>Bắt đầu toàn màn hình</span></button>
-    <button id="bXfs" hidden><svg class="ic"><use href="#i-min"/></svg><span>Thoát toàn màn hình</span></button>
-  </nav>
-</main>
+  <p id="status" class="status" role="status" aria-live="polite">Nhấn Bắt đầu, giữ yên máy 1 giây rồi di chuyển.</p>
 
-<div class="ov" id="ov">
-  <div class="card box">
-    <span class="logo big"><svg class="ic"><use href="#i-nav"/></svg></span>
-    <h2>Sẵn sàng đo</h2>
-    <p>Bật <b>GPS (Dịch vụ vị trí)</b> trên thiết bị, rồi cho phép truy cập <b>vị trí</b> và <b>cảm biến chuyển động</b>. Không cần mạng sau khi mở trang.</p>
-    <button class="pri" id="bGo"><svg class="ic"><use href="#i-play"/></svg><span>Bắt đầu</span></button>
-    <button id="bGoFs"><svg class="ic"><use href="#i-max"/></svg><span>Bắt đầu toàn màn hình</span></button>
-  </div>
-</div>
-<div class="toast" id="toast" role="status"></div>
+  <section class="actions">
+    <button id="bStart" class="b-start">🚀 Bắt đầu</button>
+    <button id="bPause" class="b-pause" disabled>⏸️ Tạm dừng</button>
+    <button id="bFinish" class="b-finish" disabled>🏁 Kết thúc</button>
+    <button id="bReset" class="b-reset">🔄 Làm lại</button>
+  </section>
+
+  <section id="result" class="card result" hidden>
+    <h2>🎉 Kết quả đã lưu</h2>
+    <img id="preview" alt="Ảnh kết quả">
+    <div class="actions">
+      <button id="bDown" class="b-down">📥 Tải hình ảnh</button>
+      <button id="bShare" class="b-share">📤 Chia sẻ</button>
+    </div>
+  </section>
+
+  <section class="card history">
+    <h2>🕒 Lần đo gần đây</h2>
+    <ul id="hist"></ul>
+  </section>
+
+  <footer>Số liệu là ước tính từ cảm biến gia tốc. Cầm máy chắc tay, đo quãng ngắn sẽ chính xác hơn.</footer>
+</main>
 <script src="script.js"></script>
 </body>
 </html>
