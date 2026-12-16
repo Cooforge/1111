@@ -30,8 +30,7 @@
     shotPreview: $('shotPreview'),
     downloadLink: $('downloadLink'),
     shareBtn: $('shareBtn'),
-    retryBtn: $('retryBtn'),
-    deviceList: $('deviceList')
+    retryBtn: $('retryBtn')
   };
 
   // States: idle, waiting, early, black, pause, done
@@ -40,9 +39,6 @@
   var results = [];
   var falseStarts = 0;
   var blackAt = 0;
-
-  var frameMs = null;
-  var refreshLabel = 'Đang đo...';
 
   var shotUrl = null;
   var shareFile = null;
@@ -84,31 +80,6 @@
     };
   }
 
-  function browserName(ua) {
-    var m;
-    if ((m = ua.match(/SamsungBrowser\/([\d.]+)/))) return 'Samsung Internet ' + m[1];
-    if ((m = ua.match(/(?:Edg|EdgA|EdgiOS)\/([\d.]+)/))) return 'Edge ' + m[1];
-    if ((m = ua.match(/(?:OPR|Opera)\/([\d.]+)/))) return 'Opera ' + m[1];
-    if ((m = ua.match(/(?:Chrome|CriOS)\/([\d.]+)/))) return 'Chrome ' + m[1];
-    if ((m = ua.match(/(?:Firefox|FxiOS)\/([\d.]+)/))) return 'Firefox ' + m[1];
-    if (/Safari\//.test(ua)) return 'Safari';
-    return 'Không rõ';
-  }
-
-  function osName(ua) {
-    var m;
-    if (/iPhone|iPad|iPod/.test(ua)) return 'iOS';
-    if (/Android/.test(ua)) {
-      m = ua.match(/Android\s([\d.]+)/);
-      return 'Android' + (m ? ' ' + m[1] : '');
-    }
-    if (/Windows/.test(ua)) return 'Windows';
-    if (/Mac OS X/.test(ua)) return 'macOS';
-    if (/CrOS/.test(ua)) return 'ChromeOS';
-    if (/Linux/.test(ua)) return 'Linux';
-    return 'Không rõ';
-  }
-
   function clearTimers() {
     for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
     timers = [];
@@ -126,58 +97,6 @@
   function updateInfo() {
     el.roundInfo.textContent = 'Đã đo ' + results.length + '/' + ROUNDS;
     el.falseInfo.textContent = 'Chạm sớm: ' + falseStarts;
-  }
-
-  /* ---------- frame timing and device info ---------- */
-
-  // Measures the median interval between animation frames, which gives the
-  // display refresh rate and the timing granularity of this page.
-  function measureRefresh(frames, done) {
-    var last = null;
-    var deltas = [];
-
-    function tick(ts) {
-      if (last !== null) deltas.push(ts - last);
-      last = ts;
-      if (deltas.length < frames) {
-        requestAnimationFrame(tick);
-        return;
-      }
-      deltas.sort(function (a, b) { return a - b; });
-      done(deltas[Math.floor(deltas.length / 2)]);
-    }
-
-    requestAnimationFrame(tick);
-  }
-
-  function renderDevice() {
-    var ua = navigator.userAgent || '';
-    var refreshText = refreshLabel;
-    if (frameMs) refreshText += ' (≈ ' + frameMs.toFixed(1) + ' ms/khung)';
-
-    var items = [
-      ['Trình duyệt', browserName(ua)],
-      ['Hệ điều hành', osName(ua)],
-      ['Kích thước màn hình', screen.width + ' × ' + screen.height + ' px'],
-      ['Tỷ lệ điểm ảnh', (window.devicePixelRatio || 1) + '×'],
-      ['Điểm chạm tối đa', String(navigator.maxTouchPoints || 0)],
-      ['Số nhân CPU', navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) : 'Không rõ'],
-      ['RAM (ước tính)', navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'Không rõ'],
-      ['Tần số làm mới', refreshText]
-    ];
-
-    el.deviceList.textContent = '';
-    for (var i = 0; i < items.length; i++) {
-      var li = document.createElement('li');
-      var label = document.createElement('span');
-      var value = document.createElement('span');
-      label.textContent = items[i][0];
-      value.textContent = items[i][1];
-      value.className = 'val';
-      li.appendChild(label);
-      li.appendChild(value);
-      el.deviceList.appendChild(li);
-    }
   }
 
   /* ---------- test flow ---------- */
@@ -289,7 +208,7 @@
 
   function buildShot(st) {
     var W = 1080;
-    var H = 1680;
+    var H = 1420;
     var canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -320,18 +239,8 @@
     }
 
     drawLine(g, 1250);
-    drawText(g, 60, 1310, 'Thiết bị', '700 40px ' + FONT, '#111111', 'left');
-    var ua = navigator.userAgent || '';
-    drawRow(g, 1366, 'Trình duyệt', browserName(ua));
-    drawRow(g, 1418, 'Hệ điều hành', osName(ua));
-    drawRow(g, 1470, 'Màn hình', screen.width + ' × ' + screen.height + ' px');
-    drawRow(g, 1522, 'Tần số làm mới', refreshLabel);
-
-    drawLine(g, 1580);
-    drawText(g, 60, 1625, 'Gồm cả phản xạ người đo và độ trễ thiết bị.', '400 30px ' + FONT, '#555555', 'left');
-    drawText(g, 60, 1665,
-      'Sai số tối đa khoảng 1 khung hình' + (frameMs ? ' (' + frameMs.toFixed(1) + ' ms)' : '') + '.',
-      '400 30px ' + FONT, '#555555', 'left');
+    drawText(g, 60, 1310, 'Gồm cả phản xạ người đo và độ trễ thiết bị.', '400 30px ' + FONT, '#555555', 'left');
+    drawText(g, 60, 1355, 'Sai số tối đa khoảng 1 khung hình.', '400 30px ' + FONT, '#555555', 'left');
 
     canvas.toBlob(function (blob) {
       if (!blob) {
@@ -390,18 +299,5 @@
   el.shareBtn.addEventListener('click', function () {
     if (!shareFile || !navigator.share) return;
     navigator.share({ files: [shareFile], title: 'Kết quả test độ nhạy' }).catch(function () {});
-  });
-
-  /* ---------- init ---------- */
-
-  renderDevice();
-  measureRefresh(30, function (ms) {
-    if (ms > 0 && ms < 100) {
-      frameMs = ms;
-      refreshLabel = Math.round(1000 / ms) + ' Hz';
-    } else {
-      refreshLabel = 'Không đo được';
-    }
-    renderDevice();
   });
 })();
