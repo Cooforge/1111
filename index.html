@@ -1,241 +1,64 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chụp Màn Hình Tự Động Đen Tối | Bảo Mật Quyền Riêng Tư</title>
-<meta name="description" content="Trang web bảo vệ quyền riêng tư trên thiết bị của bạn: tự động làm đen màn hình khi phát hiện PrintScreen, Win+Shift+S, Cmd+Shift+3/4/5, in trang hoặc chuyển cửa sổ. Chạy hoàn toàn trong trình duyệt, không gửi dữ liệu đi đâu.">
-<meta name="keywords" content="chụp màn hình, màn hình đen, bảo mật, quyền riêng tư, chống chụp màn hình, privacy, screenshot blackout">
-<meta name="robots" content="index, follow">
-<meta name="theme-color" content="#000000">
-<meta name="color-scheme" content="dark">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="vi_VN">
-<meta property="og:title" content="Chụp Màn Hình Tự Động Đen Tối | Bảo Mật Quyền Riêng Tư">
-<meta property="og:description" content="Tự động làm đen màn hình khi có thao tác chụp màn hình, in trang hoặc chuyển cửa sổ. Chạy ngay trên thiết bị của bạn.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23000'/%3E%3Cpath d='M12 3.5l6.5 2.7v4.6c0 4.2-2.8 7.6-6.5 8.9-3.7-1.3-6.5-4.7-6.5-8.9V6.2z' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Test độ nhạy màn hình: chạm càng nhanh khi màn hình chuyển sang đen, kết quả được tạo thành ảnh.">
+  <title>Test độ nhạy màn hình</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-<!-- Bộ biểu tượng SVG (không cần mạng) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.5C8 19.2 5 15.5 5 11V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
-  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6C3.9 9.2 2 12 2 12s3.5 6 10 6c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
-  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
-  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
-  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01"/></symbol>
-  <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
-  <symbol id="i-touch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></symbol>
-  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
-  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></symbol>
-  <symbol id="i-copy-off" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8M3 3l18 18"/></symbol>
-  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
-  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
-  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
-  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
-  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
-</svg>
-
-<noscript>
-  <p style="padding:24px;color:#fff;background:#000">Trang này cần bật JavaScript để làm đen màn hình khi phát hiện chụp màn hình.</p>
-</noscript>
-
-<div id="app">
-
-  <header class="top">
-    <div class="brand">
-      <span class="logo"><svg class="ic"><use href="#i-shield"/></svg></span>
-      <div>
-        <h1>Màn Hình Đen Bảo Mật</h1>
-        <p class="sub">Tự động đen tối khi có thao tác chụp màn hình</p>
-      </div>
-    </div>
-    <div class="chip" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Đang bảo vệ</span></div>
+  <header>
+    <h1>Test độ nhạy màn hình</h1>
+    <p class="sub">Khi màn hình chuyển sang đen, chạm vào màn hình càng nhanh càng tốt. Đo 5 lần, sau đó tạo ảnh kết quả.</p>
   </header>
 
-  <div class="touch-note" id="touchNote" hidden>
-    <svg class="ic"><use href="#i-phone"/></svg>
-    <p>Trên điện thoại và máy tính bảng, trang web không thể biết khi bạn chụp màn hình. Hãy dùng chế độ <b>Giữ để xem</b> hoặc <b>Tự ẩn</b> bên dưới.</p>
-  </div>
-
-  <section class="stats" aria-label="Thống kê">
-    <div class="stat">
-      <svg class="ic"><use href="#i-shield"/></svg>
-      <b id="stBlocked">0</b>
-      <span>Lần đã làm đen</span>
-    </div>
-    <div class="stat">
-      <svg class="ic"><use href="#i-pc"/></svg>
-      <b id="stDevice">Máy tính</b>
-      <span>Loại thiết bị</span>
-    </div>
-    <div class="stat">
-      <svg class="ic"><use href="#i-eye"/></svg>
-      <b id="stMode">Luôn hiện</b>
-      <span>Chế độ xem</span>
-    </div>
-  </section>
-
   <main>
+    <section class="panel" id="introPanel">
+      <button type="button" id="startBtn" class="btn primary">Bắt đầu đo</button>
+      <p class="hint">Chạm khi màn hình còn sáng sẽ không được tính, và lần đó sẽ đo lại.</p>
+    </section>
 
-    <section class="card vault" id="vault" aria-labelledby="vaultTitle">
-      <div class="card-h">
-        <svg class="ic"><use href="#i-lock"/></svg>
-        <h2 id="vaultTitle">Khu vực riêng tư</h2>
-        <span class="tag" id="vaultState">Đang hiện</span>
+    <section class="panel" id="testPanel" hidden>
+      <div id="stage" class="stage waiting" role="button" tabindex="0" aria-live="assertive" aria-label="Vùng chạm">
+        <span id="stageText">Chờ màn hình đen...</span>
       </div>
-      <div class="vault-body">
-        <textarea id="note" aria-label="Ghi chú riêng tư" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Dán nội dung riêng tư của bạn vào đây..."></textarea>
-        <div class="wm" id="wm" aria-hidden="true"></div>
-        <button class="cover" id="cover" type="button">
-          <svg class="ic"><use href="#i-eye-off"/></svg>
-          <b id="coverTitle">Chạm và giữ để xem</b>
-          <small id="coverHint">Thả tay ra là nội dung ẩn lại ngay</small>
-        </button>
-      </div>
-      <div class="card-f">
-        <span id="noteCount">0 ký tự</span>
-        <span>Chỉ lưu trên thiết bị này, không gửi đi đâu</span>
+      <div class="status-row">
+        <span id="roundInfo">Đã đo 0/5</span>
+        <span id="falseInfo">Chạm sớm: 0</span>
       </div>
     </section>
 
-    <section class="card" aria-labelledby="modeTitle">
-      <div class="card-h">
-        <svg class="ic"><use href="#i-eye"/></svg>
-        <h2 id="modeTitle">Chế độ xem</h2>
+    <section class="panel" id="resultPanel" hidden>
+      <h2>Kết quả</h2>
+      <div class="stats">
+        <div><span class="label">Nhanh nhất</span><strong id="bestVal">-</strong></div>
+        <div><span class="label">Trung bình</span><strong id="avgVal">-</strong></div>
+        <div><span class="label">Trung vị</span><strong id="medVal">-</strong></div>
+        <div><span class="label">Chậm nhất</span><strong id="worstVal">-</strong></div>
       </div>
-      <div class="card-b">
-        <div class="seg" role="group" aria-label="Chọn chế độ xem">
-          <button type="button" data-mode="always" aria-pressed="true"><svg class="ic"><use href="#i-eye"/></svg>Luôn hiện</button>
-          <button type="button" data-mode="hold" aria-pressed="false"><svg class="ic"><use href="#i-touch"/></svg>Giữ để xem</button>
-          <button type="button" data-mode="timed" aria-pressed="false"><svg class="ic"><use href="#i-timer"/></svg>Tự ẩn</button>
-        </div>
-        <p class="hint" id="modeHint"></p>
-        <div class="opt" id="timerRow" hidden>
-          <svg class="ic"><use href="#i-timer"/></svg>
-          <div class="tx"><b>Tự ẩn sau</b><span>Thời gian nội dung được hiện sau khi chạm</span></div>
-          <select id="timer" aria-label="Thời gian tự ẩn">
-            <option value="5">5 giây</option>
-            <option value="10">10 giây</option>
-            <option value="30">30 giây</option>
-            <option value="60">60 giây</option>
-          </select>
-        </div>
+      <p id="ratingText" class="rating"></p>
+      <ol id="roundList" class="rounds"></ol>
+
+      <h3>Ảnh kết quả</h3>
+      <img id="shotPreview" class="shot" alt="Ảnh kết quả đo độ nhạy" hidden>
+      <div class="actions">
+        <a id="downloadLink" class="btn primary" download hidden>Tải ảnh kết quả</a>
+        <button type="button" id="shareBtn" class="btn" hidden>Chia sẻ</button>
+        <button type="button" id="retryBtn" class="btn">Đo lại</button>
       </div>
     </section>
 
-    <section class="card" aria-labelledby="optTitle">
-      <div class="card-h">
-        <svg class="ic"><use href="#i-sliders"/></svg>
-        <h2 id="optTitle">Tùy chọn bảo vệ</h2>
-      </div>
-      <div class="card-b">
-        <label class="opt">
-          <svg class="ic"><use href="#i-window"/></svg>
-          <span class="tx"><b>Ẩn khi rời tab hoặc mất tiêu điểm</b><span>Công cụ chụp, Alt+Tab và ảnh xem trước ứng dụng nền thường làm cửa sổ mất tiêu điểm.</span></span>
-          <span class="sw"><input type="checkbox" data-opt="blur"><i></i></span>
-        </label>
-        <label class="opt">
-          <svg class="ic"><use href="#i-pointer"/></svg>
-          <span class="tx"><b>Ẩn khi con trỏ rời cửa sổ</b><span>Dành cho máy tính dùng chuột. Mặc định tắt.</span></span>
-          <span class="sw"><input type="checkbox" data-opt="leave"><i></i></span>
-        </label>
-        <label class="opt">
-          <svg class="ic"><use href="#i-clip"/></svg>
-          <span class="tx"><b>Ghi đè clipboard sau PrintScreen</b><span>Thay ảnh vừa chụp trong clipboard bằng một dòng chữ. Nội dung bạn đã sao chép trước đó cũng bị thay.</span></span>
-          <span class="sw"><input type="checkbox" data-opt="clip"><i></i></span>
-        </label>
-        <label class="opt">
-          <svg class="ic"><use href="#i-drop"/></svg>
-          <span class="tx"><b>Hình mờ mã phiên và giờ</b><span>Nếu ảnh bị lộ, vẫn truy ra được thời điểm và phiên xem.</span></span>
-          <span class="sw"><input type="checkbox" data-opt="wm"><i></i></span>
-        </label>
-        <label class="opt">
-          <svg class="ic"><use href="#i-copy-off"/></svg>
-          <span class="tx"><b>Chặn sao chép, chuột phải, kéo thả</b><span>Áp dụng trong khu vực riêng tư. Tắt đi nếu bạn cần sao chép ghi chú của chính mình.</span></span>
-          <span class="sw"><input type="checkbox" data-opt="noCopy"><i></i></span>
-        </label>
-        <div class="opt">
-          <svg class="ic"><use href="#i-timer"/></svg>
-          <div class="tx"><b>Thời gian giữ màn hình đen</b><span>Sau khi phát hiện phím chụp màn hình hoặc in.</span></div>
-          <select id="holdMs" aria-label="Thời gian giữ màn hình đen">
-            <option value="1500">1,5 giây</option>
-            <option value="3000">3 giây</option>
-            <option value="5000">5 giây</option>
-            <option value="10000">10 giây</option>
-          </select>
-        </div>
-      </div>
+    <section class="panel">
+      <h2>Thông tin thiết bị</h2>
+      <ul id="deviceList" class="device-list"></ul>
     </section>
 
-    <section class="card" aria-labelledby="testTitle">
-      <div class="card-h">
-        <svg class="ic"><use href="#i-bolt"/></svg>
-        <h2 id="testTitle">Thử nghiệm</h2>
-      </div>
-      <div class="card-b">
-        <div class="row">
-          <button class="btn pri" id="btnTest" type="button"><svg class="ic"><use href="#i-bolt"/></svg>Thử màn hình đen</button>
-          <button class="btn" id="btnLock" type="button"><svg class="ic"><use href="#i-lock"/></svg>Khóa ngay</button>
-        </div>
-        <ul class="keys">
-          <li><svg class="ic"><use href="#i-camera"/></svg><div><kbd>PrintScreen</kbd> Windows, Linux<small>Đen ngay và ghi đè ảnh vừa chụp trong clipboard.</small></div></li>
-          <li><svg class="ic"><use href="#i-keyboard"/></svg><div><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd><small>Đen ngay khi vừa giữ Win + Shift, trước khi bấm S.</small></div></li>
-          <li><svg class="ic"><use href="#i-keyboard"/></svg><div><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>3</kbd> / <kbd>4</kbd> / <kbd>5</kbd> macOS<small>Đen ngay khi giữ ⌘ + Shift.</small></div></li>
-          <li><svg class="ic"><use href="#i-printer"/></svg><div><kbd>Ctrl</kbd> + <kbd>P</kbd> hoặc <kbd>S</kbd><small>In và lưu trang bị chặn, màn hình đen. Bản in chỉ có dòng thông báo.</small></div></li>
-          <li><svg class="ic"><use href="#i-window"/></svg><div>Alt+Tab, công cụ chụp, chuyển tab<small>Đen khi cửa sổ mất tiêu điểm hoặc bị ẩn.</small></div></li>
-          <li><svg class="ic"><use href="#i-phone"/></svg><div>Nút nguồn + giảm âm lượng trên điện thoại<small>Trang web không phát hiện được. Dùng chế độ Giữ để xem hoặc Tự ẩn.</small></div></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="logTitle">
-      <div class="card-h">
-        <svg class="ic"><use href="#i-list"/></svg>
-        <h2 id="logTitle">Nhật ký phát hiện</h2>
-        <button class="btn sm" id="btnClearLog" type="button"><svg class="ic"><use href="#i-trash"/></svg>Đặt lại</button>
-      </div>
-      <div class="card-b">
-        <p class="empty" id="logEmpty">Chưa có lần phát hiện nào.</p>
-        <ul class="log" id="log"></ul>
-      </div>
-    </section>
-
-    <section class="card note" aria-labelledby="limitTitle">
-      <div class="card-h">
-        <svg class="ic"><use href="#i-warn"/></svg>
-        <h2 id="limitTitle">Giới hạn cần biết</h2>
-      </div>
-      <div class="card-b">
-        <p>Trình duyệt không có cách nào báo hoặc chặn việc hệ điều hành chụp màn hình. Trang này chỉ dựa vào tín hiệu gián tiếp như phím tắt, mất tiêu điểm và lệnh in, nên đây là lớp bảo vệ bổ sung, không phải khóa tuyệt đối. Chụp bằng máy ảnh, quay màn hình, hoặc phím tắt bị hệ điều hành xử lý trước vẫn có thể lọt qua.</p>
-        <p>Muốn ảnh chụp thật sự ra màn hình đen, cần ứng dụng gốc có cờ bảo mật của hệ điều hành (ví dụ FLAG_SECURE trên Android) hoặc video có bảo vệ DRM.</p>
-      </div>
-    </section>
-
+    <p class="note">Kết quả gồm cả phản xạ của người đo và độ trễ của thiết bị, trình duyệt, nên không phải là số đo phần cứng thuần túy. Sai số tối đa khoảng 1 khung hình. Mốc đánh giá (dưới 200 ms là rất nhanh, dưới 250 ms là nhanh) là mốc tham khảo cho phản xạ thị giác của người.</p>
   </main>
 
-  <footer class="foot">
-    <p>Chạy hoàn toàn trên thiết bị của bạn. Không cookie, không máy chủ, không theo dõi. Ghi chú và cài đặt chỉ lưu trong trình duyệt này.</p>
-  </footer>
-</div>
+  <noscript><p class="note">Trang này cần bật JavaScript để hoạt động.</p></noscript>
 
-<!-- Lớp phủ đen toàn màn hình -->
-<div id="blackout" class="blackout" role="alertdialog" aria-modal="true" aria-label="Màn hình đã được làm đen" aria-hidden="true">
-  <svg class="ic big"><use href="#i-lock"/></svg>
-  <strong>Màn hình đã được làm đen</strong>
-  <span id="boReason"></span>
-  <button id="boUnlock" class="btn pri" type="button"><svg class="ic"><use href="#i-eye"/></svg>Mở khóa</button>
-  <small class="esc">Hoặc nhấn Esc</small>
-</div>
-
-<script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>

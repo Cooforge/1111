@@ -1,459 +1,407 @@
-(() => {
+(function () {
   'use strict';
 
-  /* =====================================================
-     Tiện ích và lưu trữ (có bắt lỗi, chạy được cả khi
-     trình duyệt chặn localStorage)
-     ===================================================== */
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  const root = document.documentElement;
+  var ROUNDS = 5;
+  var MIN_DELAY_MS = 1500;
+  var MAX_DELAY_MS = 4000;
+  var EARLY_PAUSE_MS = 1200;
+  var NEXT_PAUSE_MS = 900;
+  var FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
-  const store = {
-    get(key, fallback) {
-      try {
-        const raw = localStorage.getItem('msd.' + key);
-        return raw === null ? fallback : JSON.parse(raw);
-      } catch (_) { return fallback; }
-    },
-    set(key, value) {
-      try { localStorage.setItem('msd.' + key, JSON.stringify(value)); } catch (_) { /* bỏ qua */ }
-    }
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  var el = {
+    introPanel: $('introPanel'),
+    startBtn: $('startBtn'),
+    testPanel: $('testPanel'),
+    stage: $('stage'),
+    stageText: $('stageText'),
+    roundInfo: $('roundInfo'),
+    falseInfo: $('falseInfo'),
+    resultPanel: $('resultPanel'),
+    bestVal: $('bestVal'),
+    avgVal: $('avgVal'),
+    medVal: $('medVal'),
+    worstVal: $('worstVal'),
+    ratingText: $('ratingText'),
+    roundList: $('roundList'),
+    shotPreview: $('shotPreview'),
+    downloadLink: $('downloadLink'),
+    shareBtn: $('shareBtn'),
+    retryBtn: $('retryBtn'),
+    deviceList: $('deviceList')
   };
 
-  const isTouch = (() => {
-    try { return window.matchMedia('(pointer: coarse)').matches; } catch (_) { return false; }
-  })();
+  // States: idle, waiting, early, black, pause, done
+  var state = 'idle';
+  var timers = [];
+  var results = [];
+  var falseStarts = 0;
+  var blackAt = 0;
 
-  /* =====================================================
-     Cài đặt
-     ===================================================== */
-  const MODES = ['always', 'hold', 'timed'];
-  const DEFAULTS = {
-    mode: isTouch ? 'hold' : 'always',
-    timer: 10,
-    holdMs: 3000,
-    blur: true,
-    leave: false,
-    clip: true,
-    wm: true,
-    noCopy: true
-  };
-  const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
-  if (!MODES.includes(settings.mode)) settings.mode = DEFAULTS.mode;
-  settings.timer = Number(settings.timer);
-  settings.holdMs = Number(settings.holdMs);
-  if (![5, 10, 30, 60].includes(settings.timer)) settings.timer = 10;
-  if (![1500, 3000, 5000, 10000].includes(settings.holdMs)) settings.holdMs = 3000;
-  const save = () => store.set('settings', settings);
+  var frameMs = null;
+  var refreshLabel = 'Đang đo...';
 
-  const HINTS = {
-    always: 'Nội dung luôn hiện, chỉ bị làm đen khi phát hiện chụp màn hình, in hoặc chuyển cửa sổ. Bạn có thể sửa ghi chú ở chế độ này.',
-    hold: 'Chỉ thấy nội dung khi đang chạm giữ, thả tay là ẩn ngay. Nên dùng trên điện thoại vì điện thoại không báo được việc chụp màn hình.',
-    timed: 'Chạm để xem, nội dung tự ẩn sau số giây bạn chọn.'
-  };
-  const MODE_NAMES = { always: 'Luôn hiện', hold: 'Giữ để xem', timed: 'Tự ẩn' };
+  var shotUrl = null;
+  var shareFile = null;
 
-  const REASONS = {
-    printscreen: { icon: 'camera',   text: 'Phát hiện phím PrintScreen' },
-    combo:       { icon: 'keyboard', text: 'Phát hiện tổ hợp phím có thể là chụp màn hình' },
-    print:       { icon: 'printer',  text: 'Phát hiện lệnh in hoặc lưu trang' },
-    blur:        { icon: 'window',   text: 'Cửa sổ mất tiêu điểm, có thể đang chụp màn hình' },
-    hidden:      { icon: 'window',   text: 'Trang bị ẩn hoặc chuyển tab' },
-    leave:       { icon: 'pointer',  text: 'Con trỏ rời khỏi cửa sổ' },
-    test:        { icon: 'bolt',     text: 'Chạy thử màn hình đen' },
-    manual:      { icon: 'lock',     text: 'Bạn đã khóa màn hình' }
-  };
+  /* ---------- helpers ---------- */
 
-  /* =====================================================
-     Phần tử giao diện
-     ===================================================== */
-  const el = {
-    blackout: $('#blackout'), boReason: $('#boReason'), boUnlock: $('#boUnlock'),
-    statusText: $('#statusText'), touchNote: $('#touchNote'),
-    stBlocked: $('#stBlocked'), stDevice: $('#stDevice'), stMode: $('#stMode'),
-    vault: $('#vault'), note: $('#note'), noteCount: $('#noteCount'),
-    cover: $('#cover'), coverTitle: $('#coverTitle'), coverHint: $('#coverHint'),
-    vaultState: $('#vaultState'), wm: $('#wm'),
-    modeBtns: $$('.seg button'), modeHint: $('#modeHint'),
-    timerRow: $('#timerRow'), timer: $('#timer'), holdMs: $('#holdMs'),
-    btnTest: $('#btnTest'), btnLock: $('#btnLock'),
-    log: $('#log'), logEmpty: $('#logEmpty'), btnClearLog: $('#btnClearLog')
-  };
-
-  /* =====================================================
-     Màn hình đen toàn trang
-     Mỗi lý do (key) là một "khóa". Chỉ cần còn một khóa là
-     màn hình vẫn đen.
-     ===================================================== */
-  const locks = new Map(); // key -> id của bộ đếm giờ (hoặc null nếu giữ đến khi nhả)
-  let blocked = Number(store.get('blocked', 0)) || 0;
-  const savedLog = store.get('log', []);
-  const log = Array.isArray(savedLog) ? savedLog : [];
-
-  function applyLock() {
-    const on = locks.size > 0;
-    root.classList.toggle('is-locked', on);
-    root.classList.toggle('lock-manual', locks.has('manual'));
-    el.blackout.setAttribute('aria-hidden', on ? 'false' : 'true');
-    el.statusText.textContent = on ? 'Đang làm đen' : 'Đang bảo vệ';
-    const last = Array.from(locks.keys()).pop();
-    if (last && REASONS[last]) el.boReason.textContent = REASONS[last].text;
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
   }
 
-  function lock(key, holdMs) {
-    clearTimeout(locks.get(key));
-    const timer = holdMs > 0 ? setTimeout(() => unlock(key), holdMs) : null;
-    locks.set(key, timer);
-    applyLock();
+  function formatDate(d) {
+    return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
-  function unlock(key) {
-    if (!locks.has(key)) return;
-    clearTimeout(locks.get(key));
-    locks.delete(key);
-    applyLock();
+  function fileStamp(d) {
+    return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+      '-' + pad(d.getHours()) + pad(d.getMinutes());
   }
 
-  // Nhả khóa sau một khoảng trễ ngắn để không lộ nội dung quá sớm
-  function release(key, delay) {
-    if (!locks.has(key)) return;
-    clearTimeout(locks.get(key));
-    locks.set(key, setTimeout(() => unlock(key), delay));
+  function rate(avg) {
+    if (avg < 200) return 'Rất nhanh';
+    if (avg < 250) return 'Nhanh';
+    if (avg < 350) return 'Trung bình';
+    return 'Chậm';
   }
 
-  function trigger(key, holdMs, opts) {
-    const o = opts || {};
-    let count = o.count !== false && !locks.has(key);
-    if (key === 'hidden' && locks.has('blur')) count = false; // chuyển tab bắn cả blur lẫn hidden
-    if (count) {
-      blocked += 1;
-      store.set('blocked', blocked);
-      addLog(key);
-      renderStats();
-    }
-    lock(key, holdMs);
-    if (settings.mode !== 'always') setReveal(false);
-  }
-
-  /* =====================================================
-     Nhật ký
-     ===================================================== */
-  function addLog(key) {
-    log.unshift({ k: key, t: Date.now() });
-    if (log.length > 30) log.length = 30;
-    store.set('log', log);
-    renderLog();
-  }
-
-  function fmtTime(ts) {
-    try {
-      return new Date(ts).toLocaleString('vi-VN', {
-        hour: '2-digit', minute: '2-digit', second: '2-digit',
-        day: '2-digit', month: '2-digit'
-      });
-    } catch (_) { return new Date(ts).toString(); }
-  }
-
-  function renderLog() {
-    el.log.textContent = '';
-    el.logEmpty.hidden = log.length > 0;
-    log.forEach((item) => {
-      const meta = REASONS[item && item.k];
-      if (!meta) return;
-      const li = document.createElement('li');
-      li.innerHTML =
-        '<svg class="ic"><use href="#i-' + meta.icon + '"/></svg>' +
-        '<span class="lt">' + meta.text + '</span>' +
-        '<time></time>';
-      li.querySelector('time').textContent = fmtTime(item.t);
-      el.log.appendChild(li);
-    });
-  }
-
-  function renderStats() {
-    el.stBlocked.textContent = String(blocked);
-    el.stDevice.textContent = isTouch ? 'Điện thoại' : 'Máy tính';
-    el.stMode.textContent = MODE_NAMES[settings.mode];
-  }
-
-  /* =====================================================
-     Ghi đè clipboard (thay ảnh vừa chụp bằng chữ)
-     ===================================================== */
-  function wipeClipboard() {
-    const text = 'Nội dung đã được bảo vệ quyền riêng tư.';
-    const fallback = () => {
-      const active = document.activeElement;
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch (_) { /* bỏ qua */ }
-      try { if (active && active.focus) active.focus(); } catch (_) { /* bỏ qua */ }
+  function computeStats(arr) {
+    var s = arr.slice().sort(function (a, b) { return a - b; });
+    var sum = 0;
+    for (var i = 0; i < s.length; i++) sum += s[i];
+    var mid = Math.floor(s.length / 2);
+    var median = s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+    return {
+      best: s[0],
+      worst: s[s.length - 1],
+      avg: Math.round(sum / s.length),
+      median: median
     };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(fallback);
-      } else {
-        fallback();
-      }
-    } catch (_) { fallback(); }
   }
 
-  /* =====================================================
-     Phát hiện: phím tắt
-     ===================================================== */
-  function onKey(e) {
-    const k = e.key || '';
+  function browserName(ua) {
+    var m;
+    if ((m = ua.match(/SamsungBrowser\/([\d.]+)/))) return 'Samsung Internet ' + m[1];
+    if ((m = ua.match(/(?:Edg|EdgA|EdgiOS)\/([\d.]+)/))) return 'Edge ' + m[1];
+    if ((m = ua.match(/(?:OPR|Opera)\/([\d.]+)/))) return 'Opera ' + m[1];
+    if ((m = ua.match(/(?:Chrome|CriOS)\/([\d.]+)/))) return 'Chrome ' + m[1];
+    if ((m = ua.match(/(?:Firefox|FxiOS)\/([\d.]+)/))) return 'Firefox ' + m[1];
+    if (/Safari\//.test(ua)) return 'Safari';
+    return 'Không rõ';
+  }
 
-    if (k === 'Escape' && locks.has('manual')) {
-      unlock('manual');
+  function osName(ua) {
+    var m;
+    if (/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+    if (/Android/.test(ua)) {
+      m = ua.match(/Android\s([\d.]+)/);
+      return 'Android' + (m ? ' ' + m[1] : '');
+    }
+    if (/Windows/.test(ua)) return 'Windows';
+    if (/Mac OS X/.test(ua)) return 'macOS';
+    if (/CrOS/.test(ua)) return 'ChromeOS';
+    if (/Linux/.test(ua)) return 'Linux';
+    return 'Không rõ';
+  }
+
+  function clearTimers() {
+    for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
+    timers = [];
+  }
+
+  function later(fn, ms) {
+    timers.push(setTimeout(fn, ms));
+  }
+
+  function setStage(mode, text) {
+    el.stage.className = 'stage ' + mode;
+    el.stageText.textContent = text;
+  }
+
+  function updateInfo() {
+    el.roundInfo.textContent = 'Đã đo ' + results.length + '/' + ROUNDS;
+    el.falseInfo.textContent = 'Chạm sớm: ' + falseStarts;
+  }
+
+  /* ---------- frame timing and device info ---------- */
+
+  // Measures the median interval between animation frames, which gives the
+  // display refresh rate and the timing granularity of this page.
+  function measureRefresh(frames, done) {
+    var last = null;
+    var deltas = [];
+
+    function tick(ts) {
+      if (last !== null) deltas.push(ts - last);
+      last = ts;
+      if (deltas.length < frames) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      deltas.sort(function (a, b) { return a - b; });
+      done(deltas[Math.floor(deltas.length / 2)]);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  function renderDevice() {
+    var ua = navigator.userAgent || '';
+    var refreshText = refreshLabel;
+    if (frameMs) refreshText += ' (≈ ' + frameMs.toFixed(1) + ' ms/khung)';
+
+    var items = [
+      ['Trình duyệt', browserName(ua)],
+      ['Hệ điều hành', osName(ua)],
+      ['Kích thước màn hình', screen.width + ' × ' + screen.height + ' px'],
+      ['Tỷ lệ điểm ảnh', (window.devicePixelRatio || 1) + '×'],
+      ['Điểm chạm tối đa', String(navigator.maxTouchPoints || 0)],
+      ['Số nhân CPU', navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) : 'Không rõ'],
+      ['RAM (ước tính)', navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'Không rõ'],
+      ['Tần số làm mới', refreshText]
+    ];
+
+    el.deviceList.textContent = '';
+    for (var i = 0; i < items.length; i++) {
+      var li = document.createElement('li');
+      var label = document.createElement('span');
+      var value = document.createElement('span');
+      label.textContent = items[i][0];
+      value.textContent = items[i][1];
+      value.className = 'val';
+      li.appendChild(label);
+      li.appendChild(value);
+      el.deviceList.appendChild(li);
+    }
+  }
+
+  /* ---------- test flow ---------- */
+
+  function startTest() {
+    clearTimers();
+    results = [];
+    falseStarts = 0;
+    hideShot();
+    el.introPanel.hidden = true;
+    el.resultPanel.hidden = true;
+    el.testPanel.hidden = false;
+    updateInfo();
+    nextRound();
+  }
+
+  function nextRound() {
+    if (results.length >= ROUNDS) {
+      finish();
       return;
     }
-
-    // PrintScreen (Windows chỉ báo ở keyup, nên nghe cả hai)
-    if (k === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44) {
-      trigger('printscreen', settings.holdMs);
-      if (settings.clip) {
-        wipeClipboard();
-        setTimeout(wipeClipboard, 250);
-        setTimeout(wipeClipboard, 900);
-      }
-      return;
-    }
-
-    // Win+Shift+S (Windows) và Cmd+Shift+3/4/5 (macOS): hệ điều hành có thể
-    // nuốt phím cuối, nên làm đen ngay khi đang giữ Meta + Shift
-    if (e.metaKey && e.shiftKey) {
-      trigger('combo', Math.max(settings.holdMs, 2000));
-      return;
-    }
-
-    // In / lưu trang
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-      const low = k.toLowerCase();
-      if (low === 'p' || low === 's') {
-        e.preventDefault();
-        trigger('print', settings.holdMs);
-      }
-    }
-  }
-  window.addEventListener('keydown', onKey, true);
-  window.addEventListener('keyup', onKey, true);
-
-  /* =====================================================
-     Phát hiện: mất tiêu điểm, chuyển tab, con trỏ rời, in
-     ===================================================== */
-  window.addEventListener('blur', () => { if (settings.blur) trigger('blur', 0); });
-  window.addEventListener('focus', () => release('blur', 450));
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      if (settings.blur) trigger('hidden', 0);
-    } else {
-      release('hidden', 450);
-    }
-  });
-  window.addEventListener('pagehide', () => { if (settings.blur) lock('hidden', 0); });
-  window.addEventListener('pageshow', () => release('hidden', 450));
-
-  document.addEventListener('mouseout', (e) => {
-    if (settings.leave && !isTouch && !e.relatedTarget) trigger('leave', 0);
-  });
-  document.addEventListener('mouseover', () => { if (locks.has('leave')) release('leave', 150); });
-
-  window.addEventListener('beforeprint', () => trigger('print', 0));
-  window.addEventListener('afterprint', () => release('print', 400));
-
-  // Lớp phủ đen: chặn menu chuột phải; chạm vào khi trang đã có tiêu điểm thì nhả khóa kẹt
-  el.blackout.addEventListener('contextmenu', (e) => e.preventDefault());
-  el.blackout.addEventListener('pointerdown', () => {
-    if (document.visibilityState === 'visible' && document.hasFocus()) {
-      release('blur', 0);
-      release('leave', 0);
-    }
-  });
-  el.boUnlock.addEventListener('click', () => unlock('manual'));
-
-  /* =====================================================
-     Khu vực riêng tư: Luôn hiện / Giữ để xem / Tự ẩn
-     ===================================================== */
-  let revealed = settings.mode === 'always';
-  let autoHide = null;
-  let tick = null;
-  let deadline = 0;
-
-  function setReveal(on, withTimer) {
-    clearTimeout(autoHide);
-    clearInterval(tick);
-    autoHide = null;
-    tick = null;
-    deadline = 0;
-    revealed = !!on;
-    if (revealed && withTimer && settings.mode === 'timed') {
-      deadline = Date.now() + settings.timer * 1000;
-      autoHide = setTimeout(() => setReveal(false), settings.timer * 1000);
-      tick = setInterval(renderVault, 250);
-    }
-    renderVault();
+    state = 'waiting';
+    updateInfo();
+    setStage('waiting', 'Chờ màn hình đen...');
+    var delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+    later(showBlack, delay);
   }
 
-  function renderVault() {
-    const mode = settings.mode;
-    const shown = mode === 'always' || revealed;
-    el.vault.dataset.mode = mode;
-    el.vault.classList.toggle('is-covered', !shown);
-    el.note.readOnly = mode !== 'always';
-
-    let state = 'Đang hiện';
-    if (!shown) state = 'Đang ẩn';
-    else if (mode === 'timed' && deadline) state = 'Đang hiện · ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + 's';
-    else if (mode === 'hold') state = 'Đang giữ';
-    el.vaultState.textContent = state;
-
-    el.coverTitle.textContent = mode === 'hold' ? 'Chạm và giữ để xem' : 'Chạm để xem';
-    el.coverHint.textContent = mode === 'hold'
-      ? 'Thả tay ra là nội dung ẩn lại ngay'
-      : 'Tự ẩn sau ' + settings.timer + ' giây';
-  }
-
-  function setMode(mode) {
-    if (!MODES.includes(mode)) return;
-    settings.mode = mode;
-    save();
-    el.modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-    el.timerRow.hidden = mode !== 'timed';
-    el.modeHint.textContent = HINTS[mode];
-    setReveal(mode === 'always');
-    renderStats();
-  }
-
-  el.modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
-
-  // Chạm giữ (chuột, cảm ứng, bàn phím)
-  const endHold = () => { if (settings.mode === 'hold' && revealed) setReveal(false); };
-  el.cover.addEventListener('pointerdown', (e) => {
-    if (settings.mode !== 'hold') return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault();
-    try { el.cover.setPointerCapture(e.pointerId); } catch (_) { /* bỏ qua */ }
-    setReveal(true);
-  });
-  el.cover.addEventListener('pointerup', endHold);
-  el.cover.addEventListener('pointercancel', endHold);
-  el.cover.addEventListener('lostpointercapture', endHold);
-  el.cover.addEventListener('click', () => { if (settings.mode === 'timed') setReveal(true, true); });
-  el.cover.addEventListener('contextmenu', (e) => e.preventDefault());
-  el.cover.addEventListener('keydown', (e) => {
-    if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
-    e.preventDefault();
-    if (settings.mode === 'hold') setReveal(true);
-    else if (settings.mode === 'timed') setReveal(true, true);
-  });
-  el.cover.addEventListener('keyup', (e) => {
-    if ((e.key === ' ' || e.key === 'Enter') && settings.mode === 'hold') setReveal(false);
-  });
-
-  // Chặn sao chép / chuột phải / kéo thả trong khu vực riêng tư
-  ['copy', 'cut', 'dragstart', 'contextmenu'].forEach((type) => {
-    el.vault.addEventListener(type, (e) => { if (settings.noCopy) e.preventDefault(); });
-  });
-
-  /* =====================================================
-     Ghi chú riêng tư (chỉ lưu trong trình duyệt)
-     ===================================================== */
-  const SAMPLE =
-    'Ghi chú riêng tư (mẫu)\n\n' +
-    '• Mật khẩu Wi-Fi nhà: ********\n' +
-    '• Mã PIN thẻ: ****\n' +
-    '• Việc cần nhớ: đổi mật khẩu email trước thứ Sáu.\n\n' +
-    'Xóa nội dung mẫu này và dán thông tin riêng tư của bạn vào đây. Mọi thứ chỉ lưu trong trình duyệt của bạn.';
-  const savedNote = store.get('note', null);
-  el.note.value = typeof savedNote === 'string' ? savedNote : SAMPLE;
-
-  const renderCount = () => { el.noteCount.textContent = el.note.value.length + ' ký tự'; };
-  el.note.addEventListener('input', () => {
-    store.set('note', el.note.value);
-    renderCount();
-  });
-
-  /* =====================================================
-     Hình mờ mã phiên + giờ
-     ===================================================== */
-  function makeSessionId() {
-    const a = new Uint8Array(4);
-    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
-    else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
-    const hex = Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-    return hex.slice(0, 4) + '-' + hex.slice(4);
-  }
-  const sessionId = makeSessionId();
-
-  function renderWatermark() {
-    el.wm.hidden = !settings.wm;
-    if (!settings.wm) return;
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    const label = sessionId + ' · ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-    const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="140">' +
-      '<text x="130" y="75" text-anchor="middle" transform="rotate(-24 130 70)" ' +
-      'font-family="monospace" font-size="14" fill="white" fill-opacity="0.13">' + label + '</text></svg>';
-    el.wm.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-  }
-
-  /* =====================================================
-     Tùy chọn, thử nghiệm, nhật ký
-     ===================================================== */
-  $$('[data-opt]').forEach((input) => {
-    const key = input.dataset.opt;
-    input.checked = !!settings[key];
-    input.addEventListener('change', () => {
-      settings[key] = input.checked;
-      save();
-      if (key === 'wm') renderWatermark();
-      if (key === 'blur' && !input.checked) { unlock('blur'); unlock('hidden'); }
-      if (key === 'leave' && !input.checked) unlock('leave');
+  function showBlack() {
+    if (state !== 'waiting') return;
+    // The change is applied inside an animation frame, so the time taken
+    // here is the start of the frame in which the black screen is painted.
+    requestAnimationFrame(function () {
+      if (state !== 'waiting') return;
+      state = 'black';
+      blackAt = performance.now();
+      setStage('black', 'CHẠM NGAY!');
     });
+  }
+
+  function onTap(eventTime) {
+    var t = typeof eventTime === 'number' ? eventTime : performance.now();
+
+    if (state === 'waiting') {
+      falseStarts++;
+      clearTimers();
+      state = 'early';
+      setStage('early', 'Quá sớm! Lần này không được tính. Chờ màn hình đen rồi chạm lại.');
+      updateInfo();
+      later(nextRound, EARLY_PAUSE_MS);
+      return;
+    }
+
+    if (state === 'black') {
+      var ms = Math.max(0, Math.round(t - blackAt));
+      results.push(ms);
+      state = 'pause';
+      setStage('done', ms + ' ms');
+      updateInfo();
+      later(nextRound, NEXT_PAUSE_MS);
+    }
+  }
+
+  function finish() {
+    state = 'done';
+    clearTimers();
+    setStage('done', 'Xong!');
+
+    var st = computeStats(results);
+    el.bestVal.textContent = st.best + ' ms';
+    el.avgVal.textContent = st.avg + ' ms';
+    el.medVal.textContent = st.median + ' ms';
+    el.worstVal.textContent = st.worst + ' ms';
+    el.ratingText.textContent = 'Đánh giá theo trung bình: ' + rate(st.avg) + '.';
+
+    el.roundList.textContent = '';
+    for (var i = 0; i < results.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = 'Lần ' + (i + 1) + ': ' + results[i] + ' ms';
+      el.roundList.appendChild(li);
+    }
+
+    el.testPanel.hidden = true;
+    el.resultPanel.hidden = false;
+    el.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    buildShot(st);
+  }
+
+  /* ---------- result image ---------- */
+
+  function drawText(g, x, y, str, font, color, align) {
+    g.font = font;
+    g.fillStyle = color;
+    g.textAlign = align;
+    g.textBaseline = 'alphabetic';
+    g.fillText(str, x, y);
+  }
+
+  function drawRow(g, y, label, value) {
+    drawText(g, 60, y, label, '400 40px ' + FONT, '#555555', 'left');
+    drawText(g, 1080 - 60, y, value, '700 40px ' + FONT, '#111111', 'right');
+  }
+
+  function drawLine(g, y) {
+    g.fillStyle = '#dddddd';
+    g.fillRect(60, y, 1080 - 120, 2);
+  }
+
+  function buildShot(st) {
+    var W = 1080;
+    var H = 1680;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var g = canvas.getContext('2d');
+
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, W, H);
+
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, W, 240);
+    drawText(g, 60, 110, 'Kết quả test độ nhạy', '700 76px ' + FONT, '#ffffff', 'left');
+    drawText(g, 60, 180, formatDate(new Date()), '400 36px ' + FONT, '#cccccc', 'left');
+
+    drawText(g, 60, 330, 'Trung bình', '400 38px ' + FONT, '#555555', 'left');
+    drawText(g, 60, 470, st.avg + ' ms', '700 160px ' + FONT, '#111111', 'left');
+    drawText(g, 60, 540, 'Đánh giá: ' + rate(st.avg), '600 40px ' + FONT, '#111111', 'left');
+
+    drawLine(g, 580);
+    drawRow(g, 640, 'Nhanh nhất', st.best + ' ms');
+    drawRow(g, 700, 'Chậm nhất', st.worst + ' ms');
+    drawRow(g, 760, 'Trung vị', st.median + ' ms');
+    drawRow(g, 820, 'Chạm sớm (không tính)', String(falseStarts));
+
+    drawLine(g, 860);
+    drawText(g, 60, 920, 'Chi tiết từng lần', '700 40px ' + FONT, '#111111', 'left');
+    for (var i = 0; i < results.length; i++) {
+      drawRow(g, 980 + i * 56, 'Lần ' + (i + 1), results[i] + ' ms');
+    }
+
+    drawLine(g, 1250);
+    drawText(g, 60, 1310, 'Thiết bị', '700 40px ' + FONT, '#111111', 'left');
+    var ua = navigator.userAgent || '';
+    drawRow(g, 1366, 'Trình duyệt', browserName(ua));
+    drawRow(g, 1418, 'Hệ điều hành', osName(ua));
+    drawRow(g, 1470, 'Màn hình', screen.width + ' × ' + screen.height + ' px');
+    drawRow(g, 1522, 'Tần số làm mới', refreshLabel);
+
+    drawLine(g, 1580);
+    drawText(g, 60, 1625, 'Gồm cả phản xạ người đo và độ trễ thiết bị.', '400 30px ' + FONT, '#555555', 'left');
+    drawText(g, 60, 1665,
+      'Sai số tối đa khoảng 1 khung hình' + (frameMs ? ' (' + frameMs.toFixed(1) + ' ms)' : '') + '.',
+      '400 30px ' + FONT, '#555555', 'left');
+
+    canvas.toBlob(function (blob) {
+      if (!blob) {
+        el.ratingText.textContent += ' (Không tạo được ảnh trên trình duyệt này.)';
+        return;
+      }
+
+      if (shotUrl) URL.revokeObjectURL(shotUrl);
+      shotUrl = URL.createObjectURL(blob);
+      var fileName = 'ket-qua-do-do-nhay-' + fileStamp(new Date()) + '.png';
+
+      el.shotPreview.src = shotUrl;
+      el.shotPreview.hidden = false;
+      el.downloadLink.href = shotUrl;
+      el.downloadLink.download = fileName;
+      el.downloadLink.hidden = false;
+
+      shareFile = null;
+      try {
+        if (typeof File === 'function' && navigator.canShare) {
+          var f = new File([blob], fileName, { type: 'image/png' });
+          if (navigator.canShare({ files: [f] })) shareFile = f;
+        }
+      } catch (err) {
+        shareFile = null;
+      }
+      el.shareBtn.hidden = !shareFile;
+    }, 'image/png');
+  }
+
+  function hideShot() {
+    el.shotPreview.hidden = true;
+    el.shotPreview.removeAttribute('src');
+    el.downloadLink.hidden = true;
+    el.shareBtn.hidden = true;
+    shareFile = null;
+  }
+
+  /* ---------- events ---------- */
+
+  el.startBtn.addEventListener('click', startTest);
+  el.retryBtn.addEventListener('click', startTest);
+
+  el.stage.addEventListener('pointerdown', function (e) {
+    onTap(e.timeStamp);
   });
 
-  el.timer.value = String(settings.timer);
-  el.timer.addEventListener('change', () => {
-    settings.timer = Number(el.timer.value);
-    save();
-    setReveal(false);
+  el.stage.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      onTap();
+    }
   });
 
-  el.holdMs.value = String(settings.holdMs);
-  el.holdMs.addEventListener('change', () => {
-    settings.holdMs = Number(el.holdMs.value);
-    save();
+  el.shareBtn.addEventListener('click', function () {
+    if (!shareFile || !navigator.share) return;
+    navigator.share({ files: [shareFile], title: 'Kết quả test độ nhạy' }).catch(function () {});
   });
 
-  el.btnTest.addEventListener('click', () => trigger('test', 2200, { count: false }));
-  el.btnLock.addEventListener('click', () => lock('manual', 0));
+  /* ---------- init ---------- */
 
-  el.btnClearLog.addEventListener('click', () => {
-    log.length = 0;
-    blocked = 0;
-    store.set('log', []);
-    store.set('blocked', 0);
-    renderLog();
-    renderStats();
+  renderDevice();
+  measureRefresh(30, function (ms) {
+    if (ms > 0 && ms < 100) {
+      frameMs = ms;
+      refreshLabel = Math.round(1000 / ms) + ' Hz';
+    } else {
+      refreshLabel = 'Không đo được';
+    }
+    renderDevice();
   });
-
-  /* =====================================================
-     Khởi tạo
-     ===================================================== */
-  if (isTouch) el.touchNote.hidden = false;
-  renderCount();
-  renderLog();
-  renderWatermark();
-  setInterval(renderWatermark, 30000);
-  setMode(settings.mode);
 })();
